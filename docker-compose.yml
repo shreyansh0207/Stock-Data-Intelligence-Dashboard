@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  stock-dashboard:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./stock_data.db:/app/stock_data.db
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+

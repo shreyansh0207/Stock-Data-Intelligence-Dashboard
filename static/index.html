@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Data Intelligence Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #05060a;
+            --bg-alt: #0b1120;
+            --glass: rgba(13, 17, 23, 0.65);
+            --border: rgba(255, 255, 255, 0.08);
+            --card: rgba(255, 255, 255, 0.05);
+            --accent: #7c3aed;
+            --accent-soft: rgba(124, 58, 237, 0.15);
+            --accent-2: #06b6d4;
+            --positive: #4ade80;
+            --negative: #f87171;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at top, #1f1147, #05060a 45%);
+            min-height: 100vh;
+            color: var(--text);
+            padding: 30px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            filter: blur(120px);
+            opacity: 0.2;
+            z-index: 0;
+        }
+
+        body::before {
+            top: -150px;
+            right: -150px;
+            background: #a21caf;
+        }
+
+        body::after {
+            bottom: -200px;
+            left: -100px;
+            background: #2563eb;
+        }
+
+        .container {
+            display: flex;
+            min-height: calc(100vh - 60px);
+            max-width: 1600px;
+            margin: 0 auto;
+            border-radius: 30px;
+            background: rgba(15, 18, 37, 0.8);
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 80px rgba(6, 5, 34, 0.65);
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(35px);
+        }
+
+        .sidebar {
+            width: 320px;
+            background: linear-gradient(180deg, rgba(8, 12, 24, 0.9), rgba(12, 20, 45, 0.95));
+            border-right: 1px solid var(--border);
+            padding: 30px 28px;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            font-size: 24px;
+            margin-bottom: 4px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .sidebar .subtitle {
+            font-size: 14px;
+            color: var(--muted);
+            margin-bottom: 18px;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            letter-spacing: 0.02em;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text);
+        }
+
+        .pill.success {
+            background: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            font-size: 15px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+            outline: none;
+            transition: border 0.3s ease, background 0.3s ease;
+        }
+
+        .search-box:focus {
+            border-color: var(--accent);
+            background: rgba(124, 58, 237, 0.1);
+        }
+
+        .search-box::placeholder {
+            color: rgba(255,255,255,0.45);
+        }
+
+        .company-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .company-item {
+            padding: 14px 16px;
+            border-radius: 16px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid transparent;
+            transition: transform 0.25s ease, border 0.25s ease, background 0.25s ease;
+        }
+
+        .company-item:hover {
+            transform: translateX(6px);
+            border-color: rgba(124, 58, 237, 0.5);
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        .company-item.active {
+            border-color: var(--accent);
+            background: rgba(124, 58, 237, 0.15);
+            box-shadow: 0 10px 25px rgba(124, 58, 237, 0.25);
+        }
+
+        .company-symbol {
+            font-weight: 600;
+            font-size: 15px;
+            letter-spacing: 0.04em;
+        }
+
+        .company-name {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .header {
+            margin-bottom: 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+        }
+
+        .eyebrow {
+            font-size: 13px;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .header h1 {
+            font-size: 34px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .subheading {
+            color: var(--muted);
+            font-size: 15px;
+        }
+
+        .status-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: right;
+        }
+
+        .status-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: rgba(148, 163, 184, 0.9);
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.15);
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.25s ease;
+            background: transparent;
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn-primary.active {
+            background: linear-gradient(120deg, var(--accent), #a855f7);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 12px 25px rgba(124, 58, 237, 0.35);
+        }
+
+        .btn-secondary {
+            background: rgba(6, 182, 212, 0.15);
+            border-color: rgba(6, 182, 212, 0.4);
+            color: #67e8f9;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(6, 182, 212, 0.3);
+        }
+
+        .compare-section {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            padding: 16px 20px;
+            border-radius: 20px;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid var(--border);
+        }
+
+        .compare-input {
+            padding: 12px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.03);
+            color: var(--text);
+            font-size: 14px;
+            width: 180px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            padding: 22px;
+            border-radius: 22px;
+            background: linear-gradient(145deg, rgba(45, 60, 117, 0.55), rgba(15, 23, 42, 0.85));
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            box-shadow: 0 18px 35px rgba(15, 23, 42, 0.45);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stat-card h3 {
+            font-size: 14px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+        }
+
+        .stat-card .value {
+            font-size: 30px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .chart-container {
+            background: rgba(2, 6, 23, 0.75);
+            padding: 24px;
+            border-radius: 28px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: inset 0 0 70px rgba(15, 23, 42, 0.5);
+            margin-bottom: 30px;
+            position: relative;
+            height: 520px;
+        }
+
+        .chart-container::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 28px;
+            border: 1px solid rgba(255,255,255,0.04);
+            pointer-events: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: var(--muted);
+        }
+
+        .error {
+            background: rgba(248, 113, 113, 0.12);
+            color: #fecaca;
+            padding: 16px 20px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(248, 113, 113, 0.25);
+        }
+
+        .top-gainers-losers {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-top: 30px;
+        }
+
+        .list-card {
+            background: rgba(8, 13, 26, 0.8);
+            padding: 24px;
+            border-radius: 24px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 20px 40px rgba(3, 7, 18, 0.5);
+        }
+
+        .list-card h3 {
+            margin-bottom: 18px;
+            color: #e2e8f0;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .list-item {
+            padding: 14px 18px;
+            margin-bottom: 12px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .list-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .positive {
+            color: var(--positive);
+            font-weight: 600;
+        }
+
+        .negative {
+            color: var(--negative);
+            font-weight: 600;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--muted);
+        }
+
+        .empty-state h2 {
+            margin-bottom: 10px;
+            color: #f8fafc;
+        }
+
+        @media (max-width: 1100px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .main-content {
+                padding: 30px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h2>📊 Watchlist</h2>
+            <p class="subtitle">Browse NSE & BSE symbols curated for insights.</p>
+            <div class="pill success">Live Feed Active</div>
+            <input type="text" class="search-box" id="searchBox" placeholder="Search companies or tickers">
+            <ul class="company-list" id="companyList">
+                <li class="loading">Loading companies...</li>
+            </ul>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <div class="header-top">
+                    <div>
+                        <p class="eyebrow">Stock Intelligence</p>
+                        <h1>Adaptive Market Radar</h1>
+                        <p class="subheading">Blend company fundamentals, technical momentum, and benchmark comparisons in a single immersive surface.</p>
+                    </div>
+                    <div class="status-group">
+                        <span class="status-label">Session</span>
+                        <span class="pill">Updated • <span id="todayDate"></span></span>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary active" data-days="30" onclick="loadStockData(30)">Last 30 Days</button>
+                    <button class="btn btn-primary" data-days="90" onclick="loadStockData(90)">Last 90 Days</button>
+                    <button class="btn btn-primary" data-days="180" onclick="loadStockData(180)">Last 6 Months</button>
+                    <button class="btn btn-primary" data-days="365" onclick="loadStockData(365)">Last Year</button>
+                </div>
+                <div class="compare-section">
+                    <input type="text" class="compare-input" id="symbol1" placeholder="Symbol 1">
+                    <input type="text" class="compare-input" id="symbol2" placeholder="Symbol 2">
+                    <button class="btn btn-secondary" onclick="compareStocks()">Compare Stocks</button>
+                </div>
+            </div>
+
+            <div id="errorContainer"></div>
+
+            <div class="stats-grid" id="statsGrid"></div>
+
+            <div class="chart-container">
+                <canvas id="stockChart"></canvas>
+            </div>
+
+            <div class="top-gainers-losers">
+                <div class="list-card">
+                    <h3>📈 Top Gainers</h3>
+                    <div id="topGainers">Loading...</div>
+                </div>
+                <div class="list-card">
+                    <h3>📉 Top Losers</h3>
+                    <div id="topLosers">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        let currentChart = null;
+        let currentSymbol = null;
+        let currentDays = 30;
+        let companies = [];
+        const currencyFormatter = new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            maximumFractionDigits: 2
+        });
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const dateEl = document.getElementById('todayDate');
+            if (dateEl) {
+                const today = new Date();
+                dateEl.textContent = today.toLocaleDateString('en-IN', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric'
+                });
+            }
+            loadCompanies();
+            loadTopGainersLosers();
+        });
+
+        // Search functionality
+        document.getElementById('searchBox').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filtered = companies.filter(c => 
+                c.symbol.toLowerCase().includes(searchTerm) || 
+                c.name.toLowerCase().includes(searchTerm)
+            );
+            renderCompanyList(filtered);
+        });
+
+        async function loadCompanies() {
+            try {
+                const response = await fetch(`${API_BASE}/companies`);
+                const data = await response.json();
+                companies = data.companies;
+                renderCompanyList(companies);
+                
+                // Load first company by default
+                if (companies.length > 0) {
+                    selectCompany(companies[0].symbol);
+                }
+            } catch (error) {
+                console.error('Error loading companies:', error);
+                document.getElementById('companyList').innerHTML = '<li class="loading">Error loading companies</li>';
+            }
+        }
+
+        function renderCompanyList(companyList) {
+            const list = document.getElementById('companyList');
+            if (companyList.length === 0) {
+                list.innerHTML = '<li class="loading">No companies found</li>';
+                return;
+            }
+
+            list.innerHTML = companyList.map(company => `
+                <li class="company-item" onclick="selectCompany('${company.symbol}')">
+                    <div class="company-symbol">${company.symbol}</div>
+                    <div class="company-name">${company.name}</div>
+                </li>
+            `).join('');
+
+            // Highlight active company
+            if (currentSymbol) {
+                const items = list.querySelectorAll('.company-item');
+                items.forEach(item => {
+                    if (item.textContent.includes(currentSymbol)) {
+                        item.classList.add('active');
+                    }
+                });
+            }
+        }
+
+        async function selectCompany(symbol) {
+            currentSymbol = symbol;
+            
+            // Update active state
+            document.querySelectorAll('.company-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.textContent.includes(symbol)) {
+                    item.classList.add('active');
+                }
+            });
+
+            await loadStockData(currentDays);
+            await loadStockSummary(symbol);
+        }
+
+        async function loadStockData(days) {
+            if (!currentSymbol) return;
+
+            currentDays = days;
+            
+            // Update button states
+            document.querySelectorAll('.btn-primary').forEach(btn => {
+                btn.classList.remove('active');
+                if (parseInt(btn.dataset.days) === days) {
+                    btn.classList.add('active');
+                }
+            });
+
+            showError('');
+            document.getElementById('statsGrid').innerHTML = '<div class="loading">Loading data...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/data/${currentSymbol}?days=${days}`);
+                if (!response.ok) throw new Error('Failed to fetch stock data');
+
+                const data = await response.json();
+                renderChart(data);
+            } catch (error) {
+                showError(`Error loading stock data: ${error.message}`);
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadStockSummary(symbol) {
+            try {
+                const response = await fetch(`${API_BASE}/summary/${symbol}`);
+                if (!response.ok) throw new Error('Failed to fetch summary');
+
+                const summary = await response.json();
+                renderStats(summary);
+            } catch (error) {
+                console.error('Error loading summary:', error);
+            }
+        }
+
+        function renderChart(data) {
+            const ctx = document.getElementById('stockChart').getContext('2d');
+
+            // Destroy existing chart
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            const dates = data.data.map(d => new Date(d.date).toLocaleDateString());
+            const closes = data.data.map(d => d.close);
+            const opens = data.data.map(d => d.open);
+            const movingAvg = data.data.map(d => d.moving_avg_7d).filter(v => v !== null);
+
+            currentChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: 'Close Price',
+                            data: closes,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Open Price',
+                            data: opens,
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            tension: 0.4,
+                            fill: false,
+                            borderDash: [5, 5]
+                        },
+                        ...(movingAvg.length > 0 ? [{
+                            label: '7-Day Moving Average',
+                            data: closes.map((_, i) => {
+                                const ma = data.data[i].moving_avg_7d;
+                                return ma !== null ? ma : null;
+                            }),
+                            borderColor: '#27ae60',
+                            backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                            tension: 0.4,
+                            fill: false,
+                            borderDash: [3, 3]
+                        }] : [])
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `${data.symbol} - Stock Price Chart`,
+                            font: {
+                                size: 18
+                            }
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Price (₹)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            },
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function formatCurrency(value) {
+            if (value === null || value === undefined || isNaN(value)) {
+                return 'N/A';
+            }
+            return currencyFormatter.format(value);
+        }
+
+        function renderStats(summary) {
+            const statsHtml = `
+                <div class="stat-card">
+                    <h3>Current Price</h3>
+                    <div class="value">${formatCurrency(summary.current_price)}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>52-Week High</h3>
+                    <div class="value">${formatCurrency(summary.week52_high)}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>52-Week Low</h3>
+                    <div class="value">${formatCurrency(summary.week52_low)}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Average Close</h3>
+                    <div class="value">${formatCurrency(summary.avg_close)}</div>
+                </div>
+                ${summary.volatility_score ? `
+                <div class="stat-card">
+                    <h3>Volatility Score</h3>
+                    <div class="value">${summary.volatility_score.toFixed(2)}</div>
+                </div>
+                ` : ''}
+            `;
+            document.getElementById('statsGrid').innerHTML = statsHtml;
+        }
+
+        async function compareStocks() {
+            const symbol1 = document.getElementById('symbol1').value.trim();
+            const symbol2 = document.getElementById('symbol2').value.trim();
+
+            if (!symbol1 || !symbol2) {
+                showError('Please enter both stock symbols');
+                return;
+            }
+
+            showError('');
+            
+            try {
+                const response = await fetch(`${API_BASE}/compare?symbol1=${symbol1}&symbol2=${symbol2}`);
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Failed to compare stocks');
+                }
+
+                const result = await response.json();
+                
+                // Create comparison chart
+                const ctx = document.getElementById('stockChart').getContext('2d');
+                
+                if (currentChart) {
+                    currentChart.destroy();
+                }
+
+                // Fetch individual data for visualization
+                const [data1, data2] = await Promise.all([
+                    fetch(`${API_BASE}/data/${symbol1}?days=90`).then(r => r.json()),
+                    fetch(`${API_BASE}/data/${symbol2}?days=90`).then(r => r.json())
+                ]);
+
+                const dates1 = data1.data.map(d => new Date(d.date).toLocaleDateString());
+                const closes1 = data1.data.map(d => d.close);
+                const dates2 = data2.data.map(d => new Date(d.date).toLocaleDateString());
+                const closes2 = data2.data.map(d => d.close);
+
+                // Show comparison message
+                showError(`Comparison: Correlation = ${result.comparison.correlation.toFixed(3)}. ${result.message}`, 'info');
+
+                currentChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: dates1,
+                        datasets: [
+                            {
+                                label: `${symbol1} Close`,
+                                data: closes1,
+                                borderColor: '#3498db',
+                                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                                tension: 0.4,
+                                fill: false
+                            },
+                            {
+                                label: `${symbol2} Close`,
+                                data: closes2,
+                                borderColor: '#e74c3c',
+                                backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                                tension: 0.4,
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: `Comparison: ${symbol1} vs ${symbol2}`,
+                                font: { size: 18 }
+                            },
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: {
+                                    display: true,
+                                    text: 'Price (₹)'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Date'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                showError(`Error comparing stocks: ${error.message}`);
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadTopGainersLosers() {
+            try {
+                const [gainersRes, losersRes] = await Promise.all([
+                    fetch(`${API_BASE}/top-gainers?limit=5`),
+                    fetch(`${API_BASE}/top-losers?limit=5`)
+                ]);
+
+                const gainers = await gainersRes.json();
+                const losers = await losersRes.json();
+
+                document.getElementById('topGainers').innerHTML = gainers.gainers?.length > 0
+                    ? gainers.gainers.map(g => `
+                        <div class="list-item">
+                            <span><strong>${g.symbol}</strong></span>
+                            <span class="positive">+${g.return.toFixed(2)}%</span>
+                        </div>
+                    `).join('')
+                    : '<div class="loading">No data available</div>';
+
+                document.getElementById('topLosers').innerHTML = losers.losers?.length > 0
+                    ? losers.losers.map(l => `
+                        <div class="list-item">
+                            <span><strong>${l.symbol}</strong></span>
+                            <span class="negative">${l.return.toFixed(2)}%</span>
+                        </div>
+                    `).join('')
+                    : '<div class="loading">No data available</div>';
+            } catch (error) {
+                console.error('Error loading gainers/losers:', error);
+            }
+        }
+
+        function showError(message, type = 'error') {
+            const container = document.getElementById('errorContainer');
+            if (!message) {
+                container.innerHTML = '';
+                return;
+            }
+
+            const className = type === 'info' ? 'error' : 'error';
+            const bgColor = type === 'info' ? '#3498db' : '#e74c3c';
+            container.innerHTML = `
+                <div class="error" style="background: ${bgColor};">
+                    ${message}
+                </div>
+            `;
+
+            if (type !== 'error') {
+                setTimeout(() => {
+                    container.innerHTML = '';
+                }, 5000);
+            }
+        }
+    </script>
+</body>
+</html>
+
